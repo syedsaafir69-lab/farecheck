@@ -1,4 +1,4 @@
-FareCheck • Third-party credits
+FareCheckr • Third-party credits
 
 Map & routing data © OpenStreetMap contributors (ODbL) https://www.openstreetmap.org/copyright
 Vector tiles: OpenFreeMap / © OpenMapTiles https://openfreemap.org/ · https://openmaptiles.org/

@@ -2,8 +2,9 @@ import { r as React, j as ui } from "./react-BCaoD2OB.js";
 
 const { jsx, jsxs } = ui;
 
-// The customer's link published by Rapido, separate from its driver app.
-const rapido = "https://m.rapido.cc/Ewte?af_dp=https%3A%2F%2Fplay.google.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dcom.rapido.passenger&af_reengagement_window=30d&af_xp=qr&c=hp_download_app_widget&is_retargeting=true&pid=Home+Page+Download+App+Widget";
+// Rapido's customer app link and public two-stop booking form.
+const rapidoApp = "https://m.rapido.cc/Ewte";
+const rapidoWeb = "https://www.rapido.bike/";
 
 function address(stop) {
   const text = stop.detail || stop.name;
@@ -12,9 +13,15 @@ function address(stop) {
     : text;
 }
 
+function stopForSearch(stop) {
+  const text = address(stop);
+  if (!stop.name || text.startsWith(stop.name) || text !== stop.detail) return text;
+  return stop.name + ", " + text;
+}
+
 function appLink(scheme, path, params, androidPackage, fallback, platform) {
   if (platform === "web") return fallback;
-  const target = path + "?" + params.toString();
+  const target = params.size ? path + "?" + params.toString() : path;
   if (platform === "ios") return scheme + "://" + target;
   // Chrome on Android resolves the installed app on a direct user tap.
   return "intent://" + target + "#Intent;scheme=" + scheme + ";package=" + androidPackage +
@@ -49,14 +56,16 @@ export function rideLinks([pickup, destination], vehicle, scheduled, platform = 
   });
   if (vehicle === "auto") olaParams.set("category", "auto");
 
-  const rapidoLink = new URL(rapido);
-  const rapidoTarget = appLink("https", rapidoLink.host + rapidoLink.pathname, rapidoLink.searchParams,
-    "com.rapido.passenger", rapido, platform === "android" ? "android" : "web");
+  const rapidoLink = new URL(rapidoApp);
+  const rapidoTarget = platform === "android"
+    ? appLink("https", rapidoLink.host + rapidoLink.pathname, rapidoLink.searchParams,
+      "com.rapido.passenger", rapidoWeb, platform)
+    : platform === "ios" ? rapidoApp : rapidoWeb;
 
   return [
     { name: "Uber", web: uber.href, href: appLink("uber", "riderequest", uberParams, "com.ubercab", uber.href, platform) },
     { name: "Ola", web: ola.href, href: appLink("olacabs", "app/launch", olaParams, "com.olacabs.customer", ola.href, platform) },
-    { name: "Rapido", href: rapidoTarget },
+    { name: "Rapido", href: rapidoTarget, web: rapidoWeb, manualStops: true },
   ];
 }
 
@@ -66,11 +75,12 @@ export function RideLinks({ pair, vehicle, scheduled }) {
     /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "ios" : "web";
   const links = rideLinks(pair, vehicle, scheduled, platform);
   async function copyStop(stop, label) {
+    const text = stopForSearch(stop);
     try {
-      await navigator.clipboard.writeText(address(stop));
+      await navigator.clipboard.writeText(text);
       setStatus(label + " copied");
     } catch {
-      setStatus("Copy this " + label.toLowerCase() + " manually: " + address(stop));
+      setStatus("Copy this " + label.toLowerCase() + " manually: " + text);
     }
   }
 
@@ -81,10 +91,10 @@ export function RideLinks({ pair, vehicle, scheduled }) {
     jsx("div", { className: "ride-providers", children: links.map(provider =>
       jsxs("a", { href: provider.href, target: platform === "web" ? "_blank" : "_self", rel: "noopener noreferrer",
         children: [jsx("strong", { children: "Open " + provider.name }), jsx("small", {
-          children: provider.web ? (platform === "web" ? "Web · both stops" : "App · both stops") : "Copy stops below",
+          children: provider.manualStops ? "Copy both stops" : (platform === "web" ? "Web · both stops" : "App · both stops"),
         })],
       }, provider.name)) }),
-    platform !== "web" && jsx("div", { className: "copy-stops", children: links.filter(link => link.web).map(link =>
+    platform !== "web" && jsx("div", { className: "copy-stops", children: links.map(link =>
       jsx("a", { href: link.web, rel: "noreferrer", children: link.name + " on web" }, link.name)) }),
     jsxs("div", { className: "copy-stops", children: [
       jsx("button", { className: "link", onClick: () => copyStop(pair[0], "Pickup"), children: "Copy pickup" }),
