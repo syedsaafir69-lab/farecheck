@@ -57,15 +57,21 @@ export function rideLinks([pickup, destination], vehicle, scheduled, platform = 
   if (vehicle === "auto") olaParams.set("category", "auto");
 
   const rapidoLink = new URL(rapidoApp);
+  // Rapido's public app link has no documented passenger route contract.
+  // Pass the stops to the Android customer app only, keeping the web fallback clean.
+  const rapidoParams = new URLSearchParams({
+    pickup_lat: lat, pickup_lng: lng, pickup_name: pickup.name, pickup_addr: stopForSearch(pickup),
+    drop_lat, drop_lng, drop_name: destination.name, drop_addr: stopForSearch(destination),
+  });
   const rapidoTarget = platform === "android"
-    ? appLink("https", rapidoLink.host + rapidoLink.pathname, rapidoLink.searchParams,
+    ? appLink("https", rapidoLink.host + rapidoLink.pathname, rapidoParams,
       "com.rapido.passenger", rapidoWeb, platform)
     : platform === "ios" ? rapidoApp : rapidoWeb;
 
   return [
     { name: "Uber", web: uber.href, href: appLink("uber", "riderequest", uberParams, "com.ubercab", uber.href, platform) },
     { name: "Ola", web: ola.href, href: appLink("olacabs", "app/launch", olaParams, "com.olacabs.customer", ola.href, platform) },
-    { name: "Rapido", href: rapidoTarget, web: rapidoWeb, manualStops: true },
+    { name: "Rapido", href: rapidoTarget, web: rapidoWeb, hint: platform === "android" ? "Route · beta" : "Copy both stops" },
   ];
 }
 
@@ -91,7 +97,7 @@ export function RideLinks({ pair, vehicle, scheduled }) {
     jsx("div", { className: "ride-providers", children: links.map(provider =>
       jsxs("a", { href: provider.href, target: platform === "web" ? "_blank" : "_self", rel: "noopener noreferrer",
         children: [jsx("strong", { children: "Open " + provider.name }), jsx("small", {
-          children: provider.manualStops ? "Copy both stops" : (platform === "web" ? "Web · both stops" : "App · both stops"),
+          children: provider.hint || (platform === "web" ? "Web · both stops" : "App · both stops"),
         })],
       }, provider.name)) }),
     platform !== "web" && jsx("div", { className: "copy-stops", children: links.map(link =>
