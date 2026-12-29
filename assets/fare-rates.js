@@ -7,6 +7,8 @@ const autoRates = {
 const mumbaiTaxi = { minimum: 33, rate: 21.90, percent: 25, bag: 0 };
 const puneTaxi = { minimum: 31, rate: 21, percent: 25, bag: 0 };
 const revisedPuneTaxi = { ...puneTaxi, minimum: 33, rate: 22 };
+const puneAC = { ...puneTaxi, minimum: 37, rate: 25 };
+const revisedPuneAC = { ...puneTaxi, minimum: 39, rate: 26 };
 
 export function estimateFare({ metres, vehicle, zone, time, date, bags }) {
   if (!Number.isFinite(metres) || metres <= 0 || metres > 500000 ||
@@ -17,17 +19,15 @@ export function estimateFare({ metres, vehicle, zone, time, date, bags }) {
   const isAuto = vehicle === "auto";
   const isAC = vehicle === "ac";
   if (!isAuto && !isAC && vehicle !== "nonac") return null;
-  if (isAC && zone === "rural") return null;
-  if (isAC && zone === "urban") {
-    const total = metres < 20 ? Math.max(0.01, Math.round(metres * 2.5) / 100) : Math.round(metres * 25 / 1000);
-    return { total, base: 0, distance: total, night: 0, percent: 0, luggage: 0, ac: 0,
-      rate: 25, source: "Prototype rate", window: "" };
-  }
 
   const isPuneTaxi = !isAuto && zone !== "mumbai";
   const revised = isPuneTaxi && date >= "2027-01-01";
   let tariff = autoRates[zone];
-  if (isPuneTaxi) tariff = revised ? revisedPuneTaxi : puneTaxi;
+  if (isPuneTaxi) {
+    const previous = isAC ? puneAC : puneTaxi;
+    const updated = isAC ? revisedPuneAC : revisedPuneTaxi;
+    tariff = revised ? updated : previous;
+  }
   if (!isAuto && zone === "mumbai") tariff = mumbaiTaxi;
 
   const hour = Number(time.slice(0, 2));
@@ -40,7 +40,7 @@ export function estimateFare({ metres, vehicle, zone, time, date, bags }) {
     : distance * Math.round(tariff.rate * 100);
   const day = Math.round(meter / 100000);
   const fare = Math.round(meter * (100 + percent) / 10000000);
-  const ac = isAC ? Math.round(fare / 10) : 0;
+  const ac = isAC && zone === "mumbai" ? Math.round(fare / 10) : 0;
   const luggage = tariff.bag * bags;
   return {
     base: tariff.minimum, distance: day - tariff.minimum, night: fare - day,
@@ -48,6 +48,8 @@ export function estimateFare({ metres, vehicle, zone, time, date, bags }) {
     window: startsAtEleven ? "11 PM – 5 AM" : "12 AM – 5 AM",
     source: zone === "mumbai" ? "State tariff card" : "Reported tariff",
     effective: revised ? "1 Jan 2027" : isPuneTaxi ? "Pune RTA" : "1 Sep 2026",
-    meterNotice: revised ? "For recalibrated meters only. Older meters use ₹31 and ₹21/km." : "",
+    meterNotice: revised
+      ? "Recalibrated meters only. Older meters use " + (isAC ? "₹37 and ₹25/km." : "₹31 and ₹21/km.")
+      : "",
   };
 }
